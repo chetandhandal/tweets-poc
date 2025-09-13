@@ -1,0 +1,56 @@
+flowchart TD
+
+  %% Entry
+  I[index.js] --> A[App.js]
+
+  %% Layouts
+  A --> *L[* Layouts]
+  *L --> L1[AuthLayout.tsx]
+  *L --> L2[DashboardLayout.tsx]
+
+  %% Modules
+  A --> Modules
+
+  subgraph Modules
+    subgraph Auth
+      M1P[pages → routes for auth]
+      M1C[components → UI for auth]
+      M1H[hooks → logic for auth]
+      M1S[services → API for auth]
+      M1ST[store → state for auth]
+      M1T[types → TS interfaces]
+    end
+
+    subgraph Dashboard
+      M2P[pages → routes for dashboard]
+      M2C[components → UI for dashboard]
+      M2H[hooks → logic for dashboard]
+      M2S[services → API for dashboard]
+      M2ST[store → state for dashboard]
+      M2T[types → TS interfaces]
+    end
+  end
+
+  %% Shared
+  subgraph Shared
+    SC[components → common UI]
+    SH[hooks → reusable logic]
+    SS[services → shared API clients]
+    SST[store → global slices]
+    SU[utils → helpers]
+    STY[types → global TS types]
+  end
+
+  %% Dependencies
+  Auth --> Shared
+  Dashboard --> Shared
+
+  %% Styles
+  A --> Styles
+  subgraph Styles
+    CSS1[globals.css]
+    CSS2[theme.css]
+  end
+
+  %% Removed
+  -R[- reportWebVitals.js]

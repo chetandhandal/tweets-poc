@@ -1,0 +1,169 @@
+classDiagram
+    direction LR
+
+    %% API Layer
+    class TweetRoutes
+    class TweetController
+
+    %% Command Layer
+    class CreateTweetCommand
+    class UpdateTweetCommand
+    class DeleteTweetCommand
+    class CreateTweetHandler
+    class UpdateTweetHandler
+    class DeleteTweetHandler
+
+    %% Query Layer
+    class GetAllTweetsQuery
+    class GetTweetByIdQuery
+    class GetAllTweetsHandler
+    class GetTweetByIdHandler
+
+    %% Write Model
+    class TweetsDomainModel
+    class TweetsWriteRepository
+
+    %% Read Model
+    class TweetReadModel
+    class TweetsReadRepository
+
+    %% Infrastructure
+    class Database
+
+    %% Class Definitions with Stereotypes
+    class TweetRoutes {
+        <<Routes>>
+        +registerRoutes(app)
+    }
+    class TweetController {
+        <<Controller>>
+        +createTweet(req, res)
+        +updateTweet(req, res)
+        +deleteTweet(req, res)
+        +getAllTweets(req, res)
+        +getTweetById(req, res)
+    }
+
+    %% Command DTOs
+    class CreateTweetCommand {
+        <<DTO>>
+        +userId
+        +content
+    }
+    class UpdateTweetCommand {
+        <<DTO>>
+        +tweetId
+        +content
+    }
+    class DeleteTweetCommand {
+        <<DTO>>
+        +tweetId
+    }
+
+    %% Command Handlers
+    class CreateTweetHandler {
+        <<CommandHandler>>
+        +execute(command: CreateTweetCommand)
+    }
+    class UpdateTweetHandler {
+        <<CommandHandler>>
+        +execute(command: UpdateTweetCommand)
+    }
+    class DeleteTweetHandler {
+        <<CommandHandler>>
+        +execute(command: DeleteTweetCommand)
+    }
+
+    %% Query DTOs
+    class GetAllTweetsQuery {
+        <<DTO>>
+        +page
+        +limit
+    }
+    class GetTweetByIdQuery {
+        <<DTO>>
+        +tweetId
+    }
+
+    %% Query Handlers
+    class GetAllTweetsHandler {
+        <<QueryHandler>>
+        +execute(query: GetAllTweetsQuery)
+    }
+    class GetTweetByIdHandler {
+        <<QueryHandler>>
+        +execute(query: GetTweetByIdQuery)
+    }
+
+    %% Write Model Classes
+    class TweetsDomainModel {
+        <<DomainModel>>
+        +createTweet(data)
+        +updateTweet(id, data)
+        +deleteTweet(id)
+    }
+    class TweetsWriteRepository {
+        <<Repository>>
+        +save(tweet)
+        +update(id, tweet)
+        +delete(id)
+    }
+
+    %% Read Model Classes
+    class TweetReadModel {
+        <<DTO>>
+        +id
+        +content
+        +authorName
+        +createdAt
+    }
+    class TweetsReadRepository {
+        <<Repository>>
+        +findAll()
+        +findById(id)
+    }
+    class Database {
+        <<External System>>
+    }
+
+    %% Relationships
+
+    %% API Flow
+    TweetRoutes --> TweetController : forwards requests to
+
+    %% Controller to Command Flow
+    TweetController ..> CreateTweetCommand : creates
+    TweetController --> CreateTweetHandler : dispatches
+    CreateTweetHandler --> CreateTweetCommand : uses
+
+    TweetController ..> UpdateTweetCommand : creates
+    TweetController --> UpdateTweetHandler : dispatches
+    UpdateTweetHandler --> UpdateTweetCommand : uses
+
+    TweetController ..> DeleteTweetCommand : creates
+    TweetController --> DeleteTweetHandler : dispatches
+    DeleteTweetHandler --> DeleteTweetCommand : uses
+
+    %% Controller to Query Flow
+    TweetController ..> GetAllTweetsQuery : creates
+    TweetController --> GetAllTweetsHandler : dispatches
+    GetAllTweetsHandler --> GetAllTweetsQuery : uses
+
+    TweetController ..> GetTweetByIdQuery : creates
+    TweetController --> GetTweetByIdHandler : dispatches
+    GetTweetByIdHandler --> GetTweetByIdQuery : uses
+
+    %% Command Handler to Write Model Flow
+    CreateTweetHandler --> TweetsDomainModel : uses
+    UpdateTweetHandler --> TweetsDomainModel : uses
+    DeleteTweetHandler --> TweetsDomainModel : uses
+    TweetsDomainModel --> TweetsWriteRepository : persists
+    TweetsWriteRepository --> Database : writes to
+
+    %% Query Handler to Read Model Flow
+    GetAllTweetsHandler --> TweetsReadRepository : queries
+    GetTweetByIdHandler --> TweetsReadRepository : queries
+    TweetsReadRepository --> Database : reads from
+    TweetsReadRepository ..> TweetReadModel : returns
+    GetAllTweetsHandler ..> TweetReadModel : maps results to
+    GetTweetByIdHandler ..> TweetReadModel : maps result to

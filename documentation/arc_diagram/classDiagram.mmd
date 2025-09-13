@@ -1,0 +1,41 @@
+classDiagram
+    class Tweet {
+        +id : text <<PK>>
+        +tweet : text
+        +tweet_id : text <<UNIQUE>>
+        +twitter_handle_id : numeric(20,0)
+        +created_at : timestamp
+        +retweet_count : int = 0
+        +reply_count : int = 0
+        +like_count : int = 0
+        +quote_count : int = 0
+        +company_name : varchar(255)
+        +isin : varchar(20)
+        +primary_sics_industry : varchar(255)
+        +primary_sics_sector : varchar(255)
+        +process : varchar(255)
+        +ticker : varchar(20)
+        +total_tweets : text
+        +tweets_harvested : text
+        +updated_at : text
+        +username : varchar(255)
+        +reply : boolean = false
+        +exists : boolean = false
+        +protected : boolean = false
+    }
+
+    class Tag {
+        +id : bigint <<PK>>
+        +name : varchar <<UNIQUE>>
+        +created_at : timestamp
+    }
+
+    class TweetTag {
+        +tweet_id : text <<FK>>
+        +tag_id : bigint <<FK>>
+        +PRIMARY KEY(tweet_id, tag_id)
+        +created_at : timestamp
+    }
+
+    Tweet --> TweetTag : has_tags
+    Tag --> TweetTag : tagged_in

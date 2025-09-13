@@ -1,0 +1,33 @@
+C4Container
+title Container Diagram for Tweet Analysis System (Updated per ADRs)
+
+Person(analyst, "Data Analyst / Researcher", "Primary user who uploads Excel files, filters data, reviews NLP results, and manages tags.")
+
+System_Ext(cloud_storage, "Cloud Storage (S3/Azure Blob)", "Optional object storage for large uploads/exports; accessed via pre-signed URLs.")
+System_Ext(llm, "LLM/NLP Provider (e.g., Gemini API)", "External service for semantic enrichment, intent detection, and embeddings.")
+System_Ext(email, "Email Service", "Sends job failure/completion notifications.")
+System_Ext(excel, "Microsoft Excel", "User’s desktop tool for preparing source .xlsx files and consuming exported reports.")
+
+System_Boundary(c4, "Tweet Analysis System") {
+Container(web_app, "Web Application", "React + shadcn/ui", "UI for upload (via pre-signed URLs), filtering/sorting, reviewing NLP, and tagging.")
+Container(api_service, "API / Backend Service", "Node.js (Express) + CQRS", "Command handlers (ingest, tagging, NLP jobs) and query handlers (fast filters/search, exports). Issues pre-signed URLs.")
+Container(queue, "Job Queue", "Redis (Streams/Celery Broker)", "Buffers long-running ETL/NLP tasks; supports retries/throttling.")
+Container(worker, "Data Processing Worker", "Python (Celery)", "Executes ETL (XLSX→validated rows), calls LLM for semantics/intent, computes/stores embeddings, bulk tag application.")
+ContainerDb(pg, "PostgreSQL (Railway) + pgvector", "PostgreSQL 16 + pgvector", "Primary datastore: tweets, tags, NLP results, and vector embeddings for semantic search.")
+}
+
+Rel(analyst, web_app, "Uses UI to upload, filter, tag, export", "HTTPS")
+Rel(analyst, excel, "Prepares/opens .xlsx files outside the system")
+
+Rel(web_app, api_service, "Calls REST/JSON for queries/commands", "HTTPS")
+Rel(web_app, cloud_storage, "Uploads/downloads via pre-signed URLs", "HTTPS")
+
+Rel(api_service, pg, "Reads/Writes (tweets, tags, NLP results, embeddings)", "SQL")
+Rel(api_service, queue, "Publishes ETL/NLP jobs; monitors status", "Redis")
+Rel(api_service, cloud_storage, "Generates pre-signed URLs; lists artifacts", "HTTPS")
+Rel(api_service, email, "Sends job notifications/alerts", "SMTP/API")
+
+Rel(worker, queue, "Consumes jobs", "Redis")
+Rel(worker, cloud_storage, "Reads source .xlsx; writes exports", "HTTPS")
+Rel(worker, llm, "Requests semantics/intent/embeddings", "HTTPS")
+Rel(worker, pg, "Bulk inserts/updates; stores embeddings (pgvector)", "SQL")

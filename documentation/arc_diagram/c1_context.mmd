@@ -1,0 +1,19 @@
+C4Context
+title Context Diagram for Tweet Analysis System (Updated with ADRs)
+
+Person(analyst, "Data Analyst / Researcher", "Analyzes tweet data for insights, trends, sentiment; uploads files, filters, tags, and exports results.")
+
+System(tweet_system, "Tweet Analysis System", "Web-based system for high-performance filtering/sorting, semantic analysis, intent detection, and tagging of tweets from Excel files.")
+
+System_Ext(excel_storage, "Excel Files / Cloud Storage", "Source .xlsx files and destination for exports; may reside locally or in S3/Azure Blob.")
+SystemDb_Ext(pg, "PostgreSQL (Railway) + pgvector", "Primary database for tweets, metadata, and vector search as per ADR-001.")
+System_Ext(llm, "LLM/NLP Provider (e.g., Gemini API)", "Provides semantic enrichment, intent detection, and embeddings.")
+System_Ext(email, "Email Service", "Delivers failure alerts and job notifications via email.")
+System_Ext(monitoring, "Cloud Monitoring", "CloudWatch/Azure Monitor for logs, metrics, and basic alerts.")
+
+Rel(analyst, tweet_system, "Uses Web UI to upload data, filter/sort, review NLP, and manage tags")
+Rel(tweet_system, excel_storage, "Imports tweets from .xlsx; exports filtered datasets/reports (.xlsx/.csv)")
+Rel(tweet_system, pg, "Stores tweets, tags, NLP results; performs vector search via pgvector")
+Rel(tweet_system, llm, "Requests semantic analysis, intent, and embeddings via API")
+Rel(tweet_system, email, "Sends job failure and completion notifications")
+Rel(tweet_system, monitoring, "Emits logs/metrics for observability")

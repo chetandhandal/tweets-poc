@@ -1,0 +1,52 @@
+C4Component
+title Component Diagram for API / Backend Service (Updated per ADRs)
+
+Person(analyst, "Data Analyst", "Uses the system via the Web App.")
+Container(web_app, "Web Application", "React + shadcn/ui", "Provides the user interface.")
+ContainerDb(db, "PostgreSQL (Railway) + pgvector", "PostgreSQL 16 + pgvector", "Stores tweets, tags, NLP results, and embeddings.")
+Container(queue, "Job Queue", "Redis Streams", "Buffers ETL/NLP jobs with retries and throttling.")
+Container(worker, "Data Processing Worker", "Python (Celery)", "Executes ETL, calls LLM API, computes embeddings, bulk writes.")
+
+System_Ext(cloud_storage, "Cloud Storage (S3/Azure Blob)", "Optional object storage for large uploads/exports (via pre-signed URLs).")
+System_Ext(llm, "LLM/NLP Provider (e.g., Gemini API)", "External service for semantic enrichment, intent detection, and embeddings.")
+System_Ext(email, "Email Service", "Sends job failure/completion notifications.")
+System_Ext(monitoring, "Cloud Monitoring", "CloudWatch/Azure Monitor for logs/metrics/alerts.")
+
+Container_Boundary(api, "API / Backend Service (Node.js + Express, CQRS)") {
+Component(api_controller, "API Controller", "Express.js", "Receives HTTP requests, routes to commands/queries; thin controllers.")
+Component(auth_guard, "AuthN/AuthZ & Validation", "Express Middleware + Zod/JOI", "Validates input, enforces simple token auth and rate limits.")
+Component(command_bus, "Command Handlers", "Node.js (CQRS)", "Handles writes: ingestion start, tagging ops, NLP job triggers, taxonomy CRUD.")
+Component(query_bus, "Query Handlers", "Node.js (CQRS)", "Handles reads: fast filters/search, aggregations, exports, vector-similarity queries.")
+Component(job_orchestrator, "Job Orchestrator", "Redis Publisher", "Publishes ETL/NLP jobs to Redis Streams; tracks status, retries, DLQ.")
+Component(storage_facade, "Storage & Presigned URL Service", "S3/Azure SDK", "Generates pre-signed URLs; manages artifact locations.")
+Component(export_manager, "Export Manager", "Node.js", "Generates CSV/XLSX exports; streams results to cloud storage.")
+Component(vector_service, "Vector Search Adapter", "SQL (pgvector)", "Encapsulates similarity search (ANN/exact), indexing, and reindex ops.")
+Component(data_access, "Data Access Layer", "Prisma/Knex", "Typed repository for tweets, tags, NLP results, embeddings, jobs, audits.")
+Component(observability, "Observability & Alerts", "Pino + Metrics + Email", "Structured logs, basic metrics; emits alerts via email/monitoring.")
+}
+
+Rel(analyst, web_app, "Uses", "HTTPS")
+Rel(web_app, api_controller, "Calls REST/JSON endpoints", "HTTPS")
+
+Rel(api_controller, auth_guard, "Validates & authorizes requests")
+Rel(api_controller, command_bus, "Dispatches commands")
+Rel(api_controller, query_bus, "Dispatches queries")
+Rel(api_controller, export_manager, "Initiates export workflows")
+
+Rel(command_bus, job_orchestrator, "Enqueues ETL/NLP jobs")
+Rel(command_bus, data_access, "Writes domain changes (tags, jobs, taxonomy)", "SQL")
+Rel(query_bus, vector_service, "Runs semantic similarity queries", "SQL")
+Rel(query_bus, data_access, "Reads tweets, tags, aggregates", "SQL")
+Rel(export_manager, storage_facade, "Writes exports via pre-signed URLs", "HTTPS")
+Rel(storage_facade, cloud_storage, "Generates/uses pre-signed URLs", "HTTPS")
+
+Rel(job_orchestrator, queue, "Publishes jobs", "Redis")
+Rel(worker, queue, "Consumes jobs", "Redis")
+Rel(worker, db, "Bulk inserts/updates (tweets, NLP, embeddings)", "SQL")
+Rel(worker, llm, "Calls for semantics/intent/embeddings", "HTTPS")
+
+Rel(data_access, db, "Reads/Writes using", "SQL")
+Rel(vector_service, db, "Queries pgvector indexes", "SQL")
+
+Rel(observability, email, "Sends alerts", "SMTP/API")
+Rel(observability, monitoring, "Emits logs/metrics", "Agent/API")

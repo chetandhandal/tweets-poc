@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tweets Dashboard - Enterprise</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        border: "hsl(214.3 31.8% 91.4%)",
+                        input: "hsl(214.3 31.8% 91.4%)",
+                        ring: "hsl(222.2 84% 4.9%)",
+                        background: "hsl(0 0% 100%)",
+                        foreground: "hsl(222.2 84% 4.9%)",
+                        primary: {
+                            DEFAULT: "hsl(222.2 47.4% 11.2%)",
+                            foreground: "hsl(210 40% 98%)",
+                        },
+                        secondary: {
+                            DEFAULT: "hsl(210 40% 96%)",
+                            foreground: "hsl(222.2 84% 4.9%)",
+                        },
+                        muted: {
+                            DEFAULT: "hsl(210 40% 96%)",
+                            foreground: "hsl(215.4 16.3% 46.9%)",
+                        },
+                        accent: {
+                            DEFAULT: "hsl(210 40% 96%)",
+                            foreground: "hsl(222.2 84% 4.9%)",
+                        },
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        .sheet-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 50;
+            display: none;
+        }
+
+        .sheet {
+            position: fixed;
+            top: 0;
+            right: 0;
+            height: 100vh;
+            width: 36rem;
+            background: white;
+            box-shadow: -4px 0 6px -1px rgba(0, 0, 0, 0.1);
+            transform: translateX(100%);
+            transition: transform 0.3s ease-in-out;
+            z-index: 51;
+            overflow-y: auto;
+        }
+
+        .sheet.open {
+            transform: translateX(0);
+        }
+
+        .sheet-overlay.open {
+            display: block;
+        }
+
+        .loading-shimmer {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+
+        @keyframes shimmer {
+            0% {
+                background-position: -200% 0;
+            }
+
+            100% {
+                background-position: 200% 0;
+            }
+        }
+
+        .virtual-scroll {
+            height: 600px;
+            overflow-y: auto;
+        }
+
+        .filter-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.25rem 0.75rem;
+            background: hsl(222.2 47.4% 11.2%);
+            color: hsl(210 40% 98%);
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .advanced-search {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+
+        .advanced-search.open {
+            max-height: 300px;
+        }
+    </style>
+    <style>
+        /* Continuous glowing animation */
+        @keyframes glow {
+
+            0%,
+            100% {
+                box-shadow: 0 0 2px #7f5af0, 0 0 4px #7f5af0, 0 0 6px #7f5af0;
+            }
+
+            50% {
+                box-shadow: 0 0 4px #7f5af0, 0 0 6px #7f5af0, 0 0 8px #7f5af0;
+            }
+        }
+
+        .magic-pencil-glow {
+            animation: glow 2s infinite alternate;
+            border-radius: 0.375rem;
+            /* match rounded */
+        }
+    </style>
+</head>
+
+<body class="bg-background text-foreground">
+    <!-- Navigation Sidebar -->
+    <div class="fixed left-0 top-0 h-full w-64 bg-card border-r border-border">
+        <div class="p-6">
+            <!-- Logo -->
+            <div class="flex items-center space-x-2 mb-8">
+                <div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+                    <svg class="w-4 h-4 text-primary-foreground" fill="currentColor" viewBox="0 0 24 24">
+                        <path
+                            d="M23.643 4.937c-.835.37-1.732.62-2.675.733.962-.576 1.7-1.49 2.048-2.578-.9.534-1.897.922-2.958 1.13-.85-.904-2.06-1.47-3.4-1.47-2.572 0-4.658 2.086-4.658 4.66 0 .364.042.718.12 1.06-3.873-.195-7.304-2.05-9.602-4.868-.4.69-.63 1.49-.63 2.342 0 1.616.823 3.043 2.072 3.878-.764-.025-1.482-.234-2.11-.583v.06c0 2.257 1.605 4.14 3.737 4.568-.392.106-.803.162-1.227.162-.3 0-.593-.028-.877-.082.593 1.85 2.313 3.198 4.352 3.234-1.595 1.25-3.604 1.995-5.786 1.995-.376 0-.747-.022-1.112-.065 2.062 1.323 4.51 2.093 7.14 2.093 8.57 0 13.255-7.098 13.255-13.254 0-.2-.005-.402-.014-.602.91-.658 1.7-1.477 2.323-2.41z" />
+                    </svg>
+                </div>
+                <span class="text-xl font-semibold">TweetFlow Pro</span>
+            </div>
+
+            <!-- Data Overview Card -->
+            <!-- <div class="bg-muted/50 rounded-lg p-4 mb-6">
+                <h3 class="font-medium text-sm mb-2">Data Overview</h3>
+                <div class="space-y-2 text-xs text-muted-foreground">
+                    <div class="flex justify-between">
+                        <span>Total Tweets:</span>
+                        <span class="font-medium text-foreground">1.2M</span>
+                    </div>
+
+                    <div class="flex justify-between">
+                        <span>Companies:</span>
+                        <span class="font-medium text-foreground">2,847</span>
+                    </div>
+
+                </div>
+            </div> -->
+            <a href="#"
+                class="flex items-center space-x-3 px-3 py-2 rounded-md bg-accent text-accent-foreground font-medium">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z" />
+                </svg>
+                <span>Dashboard</span>
+            </a>
+            <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-border">
+                <a href="login.html"
+                    class="flex items-center space-x-3 px-3 py-2 rounded-md text-foreground hover:bg-accent transition-colors w-full">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                    <span>Logout</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="ml-64">
+        <!-- Header with Real-time Indicators -->
+        <header class="border-b border-border bg-background sticky top-0 z-40">
+            <div class="flex items-center justify-between px-6 py-4">
+                <div>
+                    <h1 class="text-2xl font-semibold">Tweets Dashboard</h1>
+                    <div class="flex items-center space-x-4 text-sm text-muted-foreground">
+                        <!-- <div class="flex items-center space-x-2">
+                            <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                            <span>Live Data</span>
+                        </div> -->
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <!-- Quick Actions -->
+                    <button
+                        class="px-3 py-2 text-sm border border-border rounded-md hover:bg-accent transition-colors flex items-center space-x-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span>Export</span>
+                    </button>
+
+                    <div class="w-8 h-8 bg-muted rounded-full"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Content -->
+        <main class="p-6">
+            <!-- Advanced Filter System -->
+            <div class="bg-card rounded-xl shadow-sm border border-border mb-6">
+                <div class="p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-medium">Smart Filters</h2>
+                        <div class="flex items-center space-x-2">
+                            <button onclick="toggleAdvancedSearch()"
+                                class="text-sm text-muted-foreground hover:text-foreground transition-colors border p-1.5 rounded-md flex items-center space-x-1">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 100 4m0-4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 100 4m0-4v2m0-6V4" />
+                                </svg>
+                                <span>Advanced</span>
+                            </button>
+                            <button
+                                class="text-sm text-muted-foreground hover:text-foreground  p-2 bordertransition-colors relative group"
+                                id="saveFilterBtn">
+                                Save Filter Set
+                                <div id="savedFiltersDropdown"
+                                    class="hidden bg-white absolute right-0 mt-1 w-56 bg-card border border-border rounded-md shadow-lg z-[999999999]">
+                                    <div class="p-2 border-b border-border">
+                                        <div class="text-xs font-medium text-muted-foreground px-2 py-1">Saved Filters
+                                        </div>
+                                        <div class="space-y-1 mt-1">
+                                            <div
+                                                class="flex items-center justify-between px-2 py-1.5 text-sm rounded hover:bg-accent cursor-pointer">
+                                                <span>High Engagement Tweets</span>
+                                                <span class="text-xs text-muted-foreground">2d ago</span>
+                                            </div>
+                                            <div
+                                                class="flex items-center justify-between px-2 py-1.5 text-sm rounded hover:bg-accent cursor-pointer">
+                                                <span>Customer Feedback</span>
+                                                <span class="text-xs text-muted-foreground">1w ago</span>
+                                            </div>
+                                            <div
+                                                class="flex items-center justify-between px-2 py-1.5 text-sm rounded hover:bg-accent cursor-pointer">
+                                                <span>Product Issues</span>
+                                                <span class="text-xs text-muted-foreground">2w ago</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="p-2">
+                                        <div
+                                            class="flex items-center space-x-2 p-2 text-sm rounded hover:bg-accent cursor-pointer text-primary">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M12 4v16m8-8H4" />
+                                            </svg>
+                                            <span>Save current filters</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Basic Filters -->
+                    <div class="grid grid-cols-1 md:grid-cols-6 gap-4 mb-4">
+                        <!-- Enhanced Search Component -->
+                        <div class="md:col-span-2 relative">
+                            <label class="text-sm font-medium text-muted-foreground mb-2 block">Search by Intent &
+                                Keywords</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <svg class="h-4 w-4 text-muted-foreground" fill="none" viewBox="0 0 24 24"
+                                        stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                    </svg>
+                                </div>
+                                <input type="text" id="searchInput" placeholder="Search by keywords, intent..."
+                                    class="pl-10 pr-10 py-2 w-full border border-input rounded-md bg-background text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                    oninput="handleSearchInput()">
+                                <button id="clearSearch"
+                                    class="absolute inset-y-0 right-0 pr-3 flex items-center text-muted-foreground hover:text-foreground transition-colors"
+                                    onclick="clearSearch()" style="display: none;">
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                                <div id="searchLoading"
+                                    class="absolute inset-y-0 right-0 pr-3 flex items-center hidden">
+                                    <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-foreground"></div>
+                                </div>
+                            </div>
+                            <div id="searchSuggestions" class="mt-1 text-xs text-muted-foreground">
+                                Try: "customer support issues" or "feature requests"
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium text-muted-foreground mb-2 block">Keywords</label>
+                            <select
+                                class="w-full px-3 py-2 border border-input rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent">
+                                <option>All Keywords</option>
+                                <option>Technology</option>
+                                <option>Healthcare</option>
+                                <option>Finance</option>
+                                <option>Energy</option>
+                                <option>Retail</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-sm font-medium text-muted-foreground mb-2 block">Company</label>
+                            <select
+                                class="w-full px-3 py-2 border border-input rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent">
+                                <option>All (2,847)</option>
+                                <option>Apple Inc. (1,234)</option>
+                                <option>Microsoft Corp. (987)</option>
+                                <option>Amazon.com Inc. (756)</option>
+                                <option>Tesla Inc. (645)</option>
+                            </select>
+                        </div>
+
+
+                        <div>
+                            <label class="text-sm font-medium text-muted-foreground mb-2 block">Date
+                                Range</label>
+                            <select
+                                class="w-full px-3 py-2 border border-input rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent">
+                                <option>Last 30 days</option>
+                                <option>Last 3 months</option>
+                                <option>Last 6 months</option>
+                                <option>Last year</option>
+                                <option>Custom range</option>
+                            </select>
+                        </div>
+
+
+                        <div class="flex items-center mt-2">
+                            <button onclick="applyFilters()"
+                                class="w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-sm font-medium hover:bg-indigo-700/90 transition-colors flex items-center justify-center space-x-2">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                                </svg>
+                                <span>Apply</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Advanced Search (Collapsible) -->
+                    <div id="advancedSearch" class="advanced-search">
+                        <div class="border-t border-border pt-4">
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                <div>
+                                    <label class="text-sm font-medium text-muted-foreground mb-2 block">Engagement
+                                        Range</label>
+                                    <div class="flex space-x-2">
+                                        <input type="number" placeholder="Min likes"
+                                            class="w-full px-3 py-2 border border-input rounded-md bg-background text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent">
+                                        <input type="number" placeholder="Max likes"
+                                            class="w-full px-3 py-2 border border-input rounded-md bg-background text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label
+                                        class="text-sm font-medium text-muted-foreground mb-2 block">Sentiment</label>
+                                    <select
+                                        class="w-full px-3 py-2 border border-input rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent">
+                                        <option>All Sentiments</option>
+                                        <option>Positive (67%)</option>
+                                        <option>Neutral (22%)</option>
+                                        <option>Negative (11%)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-sm font-medium text-muted-foreground mb-2 block">Sectors</label>
+                                    <select
+                                        class="w-full px-3 py-2 border border-input rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent">
+                                        <option>Healthcare</option>
+                                        <option>Finance</option>
+                                        <option>Energy</option>
+                                        <option>Retail</option>
+                                        <option>Technology</option>
+                                    </select>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Active Filters Display -->
+                    <div id="activeFilters" class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-border">
+                        <span class="filter-badge">
+                            Feature requests
+                            <svg class="w-3 h-3 ml-1 cursor-pointer" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </span>
+                        <span class="filter-badge">
+                            Last 30 days
+                            <svg class="w-3 h-3 ml-1 cursor-pointer" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </span>
+                        <span class="filter-badge">
+                            Min 100 likes
+                            <svg class="w-3 h-3 ml-1 cursor-pointer" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </span>
+                        <button class="text-xs text-muted-foreground hover:text-foreground transition-colors underline">
+                            Clear all filters
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Summary & Actions -->
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center space-x-4">
+                    <h3 class="text-lg font-medium">Search Results</h3>
+                    <span class="text-sm text-muted-foreground">
+                        Showing <strong>142,567</strong> of <strong>1.2M</strong> tweets
+                    </span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <!-- Sort Options -->
+                    <select
+                        class="px-3 py-2 border border-border rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent">
+                        <option>Sort: Most Recent</option>
+                        <option>Sort: Most Liked</option>
+                        <option>Sort: Most Retweeted</option>
+                        <option>Sort: Most Engaged</option>
+                        <option>Sort: Sentiment Score</option>
+                    </select>
+
+                </div>
+            </div>
+
+            <!-- Virtual Scrolling Table -->
+            <div class="bg-card rounded-xl shadow-sm border border-border">
+                <!-- Table Header (Sticky) -->
+                <div class="border-b border-border bg-muted/30 sticky top-0 z-10">
+                    <div class="flex items-center px-6 py-3">
+                        <div class="flex items-center space-x-2 mr-4 w-12">
+                            <input type="checkbox" class="rounded border-border">
+                        </div>
+                        <div
+                            class="flex-1 grid grid-cols-12 gap-4 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                            <div class="col-span-2">Account</div>
+                            <div class="col-span-4">Tweet Content</div>
+                            <div class="col-span-1 text-center">Company</div>
+                            <!-- <div class="col-span-2 text-center">Keywords</div> -->
+                            <div class="col-span-3 text-center">Engagement</div>
+                            <div class="col-span-1 text-center">Sentiment</div>
+                            <div class="col-span-1 text-right">Date</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Virtual Scrolling Container -->
+                <div class="virtual-scroll">
+                    <!-- Loading State -->
+                    <div id="loadingState" class="hidden">
+                        <div class="flex items-center justify-center py-12">
+                            <div class="flex items-center space-x-3 text-muted-foreground">
+                                <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+                                <span>Loading tweets...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Table Rows -->
+                    <div id="tweetsContainer">
+                        <!-- High Priority Tweet Row -->
+                        <div class="flex items-center px-6 py-4 border-b border-border hover:bg-muted/30 cursor-pointer transition-colors group"
+                            onclick="openSheet({
+                            username: '@elonmusk',
+                            verified: true,
+                            tweet: 'Tesla FSD Beta 12.1 rolling out to all customers next week. Neural networks have achieved 99.7% accuracy on complex urban scenarios. The future of autonomous driving is here.',
+                            created_at: '2024-01-15T10:30:00Z',
+                            retweets: 24567,
+                            likes: 185432,
+                            replies: 8942,
+                            quotes: 1247,
+                            company_name: 'Tesla Inc.',
+                            sector: 'Automotive/Technology',
+                            isin: 'US88160R1014',
+                            ticker: 'TSLA',
+                            protected: false,
+                            reply: false,
+                            sentiment: 'positive',
+                            sentiment_score: 0.89,
+                            priority: 'high',
+                            influence_score: 95,
+                            reach: 2400000
+                        })">
+                            <div class="flex items-center space-x-2 mr-4 w-12" onclick="event.stopPropagation();">
+                                <input type="checkbox" class="rounded border-border">
+                            </div>
+                            <div class="flex-1 grid grid-cols-12 gap-4 items-center text-sm">
+                                <div class="col-span-2 flex items-center">
+                                    <div class="flex items-center space-x-2">
+                                        <div
+                                            class="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex-shrink-0 flex items-center justify-center text-white text-xs font-bold">
+                                            EM</div>
+                                        <div class="min-w-0">
+                                            <div class="flex items-center space-x-1">
+                                                <span class="font-medium truncate">@elonmusk</span>
+                                                <svg class="w-3.5 h-3.5 text-blue-500 flex-shrink-0" fill="currentColor"
+                                                    viewBox="0 0 24 24">
+                                                    <path
+                                                        d="M22.46 6c-.77.35-1.6.58-2.46.69.88-.53 1.56-1.37 1.88-2.38-.83.5-1.75.85-2.72 1.05C18.37 4.5 17.26 4 16 4c-2.35 0-4.27 1.92-4.27 4.29 0 .34.04.67.11.98C8.28 9.09 5.11 7.38 3 4.79c-.37.63-.58 1.37-.58 2.15 0 1.49.75 2.81 1.91 3.56-.71 0-1.37-.2-1.95-.5v.03c0 2.08 1.48 3.82 3.44 4.21a4.22 4.22 0 0 1-1.93.07 4.28 4.28 0 0 0 4 2.98 8.521 8.521 0 0 1-5.33 1.84c-.34 0-.68-.02-1.02-.06C3.44 20.29 5.7 21 8.12 21 16 21 20.33 14.46 20.33 8.79c0-.19 0-.37-.01-.56.84-.6 1.56-1.36 2.14-2.23z" />
+                                                </svg>
+                                            </div>
+                                            <div class="text-xs hidden text-muted-foreground truncate">95 influence
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-span-4 min-w-0">
+                                    <p class="leading-relaxed line-clamp-2 text-foreground">Tesla FSD Beta 12.1 rolling
+                                        out to all customers next week. Neural networks have achieved 99.7% accuracy on
+                                        complex urban scenarios...</p>
+                                    <div class="flex items-center space-x-2 mt-1">
+                                        <span
+                                            class="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded-full">Tesla</span>
+                                        <span
+                                            class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">FSD</span>
+                                    </div>
+                                </div>
+                                <div class="col-span-1 text-center">
+                                    <div class="font-medium truncate">Tesla Inc.</div>
+                                </div>
+                                <!-- <div class="col-span-2">
+                                    <div class="flex flex-wrap justify-center gap-1">
+                                        <span
+                                            class="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full whitespace-nowrap">AI</span>
+                                        <span
+                                            class="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded-full whitespace-nowrap">FSD</span>
+                                    </div>
+                                </div> -->
+
+                                <div class="col-span-3">
+                                    <div class="flex items-center justify-center flex-wrap gap-3 text-xs">
+                                        <span class="flex items-center space-x-1 whitespace-nowrap">
+                                            <svg class="w-3 h-3 text-muted-foreground flex-shrink-0" fill="none"
+                                                stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M4.318 6c-.77.35-1.6.58-2.46.69.88-.53 1.56-1.37 1.88-2.38-.83.5-1.75.85-2.72 1.05C18.37 4.5 17.26 4 16 4c-2.35 0-4.27 1.92-4.27 4.29 0 .34.04.67.11.98C8.28 9.09 5.11 7.38 3 4.79c-.37.63-.58 1.37-.58 2.15 0 1.49.75 2.81 1.91 3.56-.71 0-1.37-.2-1.95-.5v.03c0 2.08 1.48 3.82 3.44 4.21a4.22 4.22 0 0 1-1.93.07 4.28 4.28 0 0 0 4 2.98 8.521 8.521 0 0 1-5.33 1.84c-.34 0-.68-.02-1.02-.06C3.44 20.29 5.7 21 8.12 21 16 21 20.33 14.46 20.33 8.79c0-.19 0-.37-.01-.56.84-.6 1.56-1.36 2.14-2.23z" />
+                                            </svg>
+                                            <span class="font-medium">185K</span>
+                                        </span>
+                                        <span class="flex items-center space-x-1 whitespace-nowrap">
+                                            <svg class="w-3 h-3 text-muted-foreground flex-shrink-0" fill="none"
+                                                stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                                            </svg>
+                                            <span class="font-medium">8.9K</span>
+                                        </span>
+                                        <span class="flex items-center space-x-1 whitespace-nowrap">
+                                            <svg class="w-3 h-3 text-muted-foreground flex-shrink-0" fill="none"
+                                                stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+                                            </svg>
+                                            <span class="font-medium">24K</span>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="col-span-1 flex justify-center">
+                                    <div class="flex items-center space-x-1 px-2 py-1 bg-green-100 rounded-full">
+                                        <div class="w-2 h-2 bg-green-500 rounded-full"></div>
+                                        <span class="text-xs font-medium text-green-700">0.89</span>
+                                    </div>
+                                </div>
+                                <div class="col-span-1 text-right text-xs text-muted-foreground">
+                                    2h ago
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Smart Pagination with Jump Options -->
+                <div class="flex items-center justify-between px-6 py-4 border-t border-border bg-muted/20">
+                    <div class="flex items-center space-x-4 text-sm text-muted-foreground">
+                        <span>Showing <strong>1-50</strong> of <strong>142,567</strong> results</span>
+                        <div class="flex items-center space-x-2">
+                            <span>Rows per page:</span>
+                            <select class="px-2 py-1 border border-border rounded text-sm bg-background">
+                                <option>50</option>
+                                <option>100</option>
+                                <option>250</option>
+                                <option>500</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+
+                        <button
+                            class="px-3 py-2 text-sm border border-border rounded-md hover:bg-accent transition-colors disabled:opacity-50"
+                            disabled>Previous</button>
+
+                        <!-- Page Numbers -->
+                        <div class="flex space-x-1">
+                            <button class="px-3 py-2 text-sm bg-primary text-primary-foreground rounded-md">1</button>
+                            <button
+                                class="px-3 py-2 text-sm border border-border rounded-md hover:bg-accent transition-colors">2</button>
+                            <button
+                                class="px-3 py-2 text-sm border border-border rounded-md hover:bg-accent transition-colors">3</button>
+                            <span class="px-3 py-2 text-sm text-muted-foreground">...</span>
+                            <button
+                                class="px-3 py-2 text-sm border border-border rounded-md hover:bg-accent transition-colors">2851</button>
+                        </div>
+
+                        <!-- Jump to Page -->
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm text-muted-foreground">Go to:</span>
+                            <input type="number" min="1" max="2851"
+                                class="w-16 px-2 py-1 border border-border rounded text-sm bg-background">
+                        </div>
+
+                        <button
+                            class="px-3 py-2 text-sm border border-border rounded-md hover:bg-accent transition-colors">Next</button>
+
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+
+    <!-- Bulk Actions Bar (Hidden by default) -->
+    <div id="bulkActions"
+        class="hidden z-50  fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-card border border-border rounded-xl shadow-lg p-4">
+        <div class="flex items-center space-x-4">
+            <span class="text-sm font-medium">3 tweets selected</span>
+            <div class="flex space-x-2">
+
+                <button onclick="openReportDrawer()"
+                    class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow">
+                    Generate Report
+                </button>
+                <button onclick="showDeleteConfirmation()"
+                    class="px-3 py-2 text-sm bg-red-700 text-primary-foreground rounded-md hover:bg-red-700/90 transition-colors">
+                    Delete Tweets</button>
+            </div>
+            <button class="text-muted-foreground hover:text-foreground transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Enhanced Sheet with More Data -->
+    <div id="sheetOverlay" class="sheet-overlay" onclick="closeSheet()"></div>
+    <div id="sheet" class="sheet">
+        <div class="p-6">
+            <!-- Enhanced Sheet Header -->
+            <div class="flex items-start justify-between mb-6">
+                <div class="flex-1">
+                    <div class="flex items-center space-x-2 mb-2">
+                        <h2 id="sheetUsername" class="text-xl font-semibold">@TechGuru</h2>
+                        <svg class="w-5 h-5 text-blue-500" fill="currentColor" viewBox="0 0 24 24">
+                            <path
+                                d="M22.46 6c-.77.35-1.6.58-2.46.69.88-.53 1.56-1.37 1.88-2.38-.83.5-1.75.85-2.72 1.05C18.37 4.5 17.26 4 16 4c-2.35 0-4.27 1.92-4.27 4.29 0 .34.04.67.11.98C8.28 9.09 5.11 7.38 3 4.79c-.37.63-.58 1.37-.58 2.15 0 1.49.75 2.81 1.91 3.56-.71 0-1.37-.2-1.95-.5v.03c0 2.08 1.48 3.82 3.44 4.21a4.22 4.22 0 0 1-1.93.07 4.28 4.28 0 0 0 4 2.98 8.521 8.521 0 0 1-5.33 1.84c-.34 0-.68-.02-1.02-.06C3.44 20.29 5.7 21 8.12 21 16 21 20.33 14.46 20.33 8.79c0-.19 0-.37-.01-.56.84-.6 1.56-1.36 2.14-2.23z" />
+                        </svg>
+                    </div>
+                    <p id="sheetDate" class="text-sm text-muted-foreground mb-2">Sep 2, 2025</p>
+                    <div class="flex items-center space-x-4 text-xs">
+                        <span id="sheetInfluence"
+                            class="bg-blue-100 hidden text-blue-800 px-2 py-1 rounded-full font-medium hidden">High
+                            Influence</span>
+                        <span id="sheetPriority"
+                            class="bg-red-100 hidden text-red-800 px-2 py-1 rounded-full font-medium hidden">Priority
+                            1</span>
+                        <span id="sheetReach" class="text-muted-foreground hidden">Reach: 120k</span>
+                    </div>
+                </div>
+                <button onclick="closeSheet()" class="p-2 hover:bg-accent rounded-md transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Tweet Content with Enhanced Formatting -->
+            <div class="bg-card rounded-xl border border-border p-4 mb-6">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-medium">Keywords</h3>
+                    <div class="flex items-center space-x-2">
+                        <button
+                            class="p-1 hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-colors"
+                            title="Copy tweet">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002 2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                        </button>
+                        <button id="magicPencil"
+                            class="p-1 px-2 flex items-center space-x-2 text-white bg-purple-600 hover:bg-purple-700 rounded-md shadow-md magic-pencil-glow transition-all"
+                            title="Spell Your Edits">
+
+                            <span class="text-sm">Magic Pencil ✏️</span>
+                        </button>
+
+                    </div>
+                </div>
+
+                <div id="sheetTags" class="flex flex-wrap gap-2">
+                    <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">#AI</span>
+                    <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">#Dashboard</span>
+                    <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">#TechInnovation</span>
+                </div>
+            </div>
+
+            <!-- Tweet Content with Enhanced Formatting -->
+            <div class="bg-card rounded-xl border border-border p-4 mb-6">
+
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-medium">Full Tweet Content</h3>
+                    <div class="flex items-center space-x-2">
+                        <button
+                            class="p-1 hover:bg-accent rounded text-muted-foreground hover:text-foreground transition-colors"
+                            title="Copy tweet">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002 2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                        </button>
+
+
+
+
+                    </div>
+                </div>
+                <p id="sheetTweet" class="text-sm leading-relaxed mb-4">
+                    Excited to announce our new AI-powered dashboard for real-time market insights! 🚀📊 #TechInnovation
+                    #AI
+                </p>
+                <div id="sheetTags" class="flex flex-wrap hidden gap-2">
+                    <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">#AI</span>
+                    <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">#Dashboard</span>
+                    <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">#TechInnovation</span>
+                </div>
+            </div>
+
+
+
+            <!-- Sentiment Analysis -->
+            <div class="bg-card rounded-xl border border-border p-4 mb-6">
+                <div class="flex items-start justify-between ">
+                    <h3 class="font-medium mb-4">Sentiment Analysis</h3>
+                    <button id="magicPencil"
+                        class="p-1 px-2 flex items-center space-x-2 text-white bg-purple-600 hover:bg-purple-700 rounded-md shadow-md magic-pencil-glow transition-all"
+                        title="Spell Your Edits">
+
+                        <span class="text-sm">Magic Pencil ✏️</span>
+                    </button>
+                </div>
+                <!-- Tweet Content with Enhanced Formatting -->
+                <div class="bg-card rounded-xl border border-border p-4 mb-6">
+
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-medium">Intent</h3>
+                        <div class="flex items-center space-x-2">
+                        </div>
+                    </div>
+                    <p id="sheetTweet" class="text-sm leading-relaxed mb-4">
+                        Excited to announce our new AI-powered dashboard for real-time market insights! 🚀📊
+                        #TechInnovation
+                        #AI
+                    </p>
+                    <div id="sheetTags" class="flex flex-wrap hidden gap-2">
+                        <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">#AI</span>
+                        <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">#Dashboard</span>
+                        <span class="bg-gray-100 text-gray-800 px-2 py-1 rounded-full text-xs">#TechInnovation</span>
+                    </div>
+                </div>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-muted-foreground">Overall Sentiment</span>
+                        <div class="flex items-center space-x-2">
+                            <div id="sheetSentimentIndicator" class="w-3 h-3 rounded-full bg-green-500"></div>
+                            <span id="sheetSentimentScore" class="text-sm font-medium">Positive</span>
+                        </div>
+                    </div>
+                    <div class="w-full bg-muted rounded-full h-2">
+                        <div id="sheetSentimentBar"
+                            class="h-2 rounded-full bg-green-500 w-3/5 transition-all duration-500"></div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-xs">
+                        <div class="text-center">
+                            <div class="text-red-600 font-medium">Negative</div>
+                            <div class="text-muted-foreground">15%</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-gray-600 font-medium">Neutral</div>
+                            <div class="text-muted-foreground">25%</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-green-600 font-medium">Positive</div>
+                            <div class="text-muted-foreground">60%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Engagement Metrics with Trends -->
+            <div class="bg-card rounded-xl border border-border p-4 mb-6">
+                <h3 class="font-medium mb-4">Engagement Metrics</h3>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between">
+                            <p class="text-sm text-muted-foreground">Likes</p>
+                            <div class="flex items-center space-x-1 text-green-600">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                                </svg>
+                                <span class="text-xs">+12%</span>
+                            </div>
+                        </div>
+                        <p id="sheetLikes" class="text-2xl font-semibold">15.2K</p>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between">
+                            <p class="text-sm text-muted-foreground">Retweets</p>
+                            <div class="flex items-center space-x-1 text-green-600">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                                </svg>
+                                <span class="text-xs">+8%</span>
+                            </div>
+                        </div>
+                        <p id="sheetRetweets" class="text-2xl font-semibold">4.8K</p>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between">
+                            <p class="text-sm text-muted-foreground">Replies</p>
+                            <div class="flex items-center space-x-1 text-orange-600">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                                </svg>
+                                <span class="text-xs">-3%</span>
+                            </div>
+                        </div>
+                        <p id="sheetReplies" class="text-2xl font-semibold">1.2K</p>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between">
+                            <p class="text-sm text-muted-foreground">Quotes</p>
+                            <div class="flex items-center space-x-1 text-green-600">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                                </svg>
+                                <span class="text-xs">+15%</span>
+                            </div>
+                        </div>
+                        <p id="sheetQuotes" class="text-2xl font-semibold">800</p>
+                    </div>
+                </div>
+
+                <!-- Engagement Rate -->
+                <div class="mt-4 pt-4 border-t border-border">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-muted-foreground">Engagement Rate</span>
+                        <span class="text-sm font-medium text-green-600">4.7%</span>
+                    </div>
+                    <div class="w-full bg-muted rounded-full h-2 mt-2">
+                        <div class="bg-green-500 h-2 rounded-full" style="width: 47%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Company & Market Data -->
+            <div class="bg-card rounded-xl border border-border p-4 mb-6">
+                <h3 class="font-medium mb-4">Company Information</h3>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-muted-foreground">Company</span>
+                        <span id="sheetCompany" class="text-sm font-medium">TechCorp Inc.</span>
+                    </div>
+                    <div class="flex justify-between items-center hidden">
+                        <span class="text-sm text-muted-foreground">Sector</span>
+                        <span id="sheetSector" class="text-sm font-medium">Technology</span>
+                    </div>
+                    <div class="flex justify-between items-center hidden">
+                        <span class="text-sm text-muted-foreground">Ticker Symbol</span>
+                        <span id="sheetTicker" class="text-sm font-medium bg-muted px-2 py-1 rounded">TCI</span>
+                    </div>
+                    <div class="flex justify-between items-center hidden">
+                        <span class="text-sm text-muted-foreground">ISIN</span>
+                        <span id="sheetISIN" class="text-sm font-medium font-mono">US1234567890</span>
+                    </div>
+                    <div class="flex justify-between items-center hidden">
+                        <span class="text-sm text-muted-foreground">Market Cap</span>
+                        <span class="text-sm font-medium text-green-600">$2.84T</span>
+                    </div>
+                    <div class="flex justify-between items-center hidden">
+                        <span class="text-sm text-muted-foreground">Stock Performance (24h)</span>
+                        <div class="flex items-center space-x-1 text-green-600">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                            </svg>
+                            <span class="text-sm font-medium">+2.3%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Advanced Metadata -->
+            <div class="bg-card rounded-xl border border-border p-4 mb-6">
+                <h3 class="font-medium mb-4">Tweet Metadata</h3>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-muted-foreground">Tweet ID</span>
+                        <span class="text-sm font-mono text-muted-foreground">1234567890123456789</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-muted-foreground">Protected Account</span>
+                        <span id="sheetProtected" class="text-sm font-medium">No</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-muted-foreground">Reply Tweet</span>
+                        <span id="sheetReply" class="text-sm font-medium">Yes</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-muted-foreground">Language</span>
+                        <span class="text-sm font-medium">English (en)</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-muted-foreground">Source</span>
+                        <span class="text-sm font-medium">Twitter Web App</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-muted-foreground">Geolocation</span>
+                        <span class="text-sm font-medium">San Francisco, CA</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Related Actions -->
+            <div class="bg-card rounded-xl border border-border p-4">
+                <h3 class="font-medium mb-4">Actions</h3>
+                <div class="space-y-3">
+                    <button
+                        class="w-full flex items-center justify-center bg-indigo-600 hover:bg-indigo-700 space-x-2 px-4 py-2 text-white rounded-md hover:bg-indigo-700/90 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M15 17h5l-5 5-5-5h5v-5a7.5 7.5 0 1 0-7.5 7.5h2.5" />
+                        </svg>
+                        <span>Update Tweet</span>
+                    </button>
+                    <button onclick="openReportDrawer()"
+                        class="w-full flex items-center justify-center space-x-2 px-4 py-2 border border-border rounded-md hover:bg-accent hover:text-accent-foreground transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                        <span>Generate Report</span>
+                    </button>
+                    <button onclick="showDeleteConfirmation()"
+                        class="w-full bg-red-700 text-primary-foreground flex items-center justify-center space-x-2 px-4 py-2 border border-border rounded-md hover:bg-red-700 hover:text-accent-foreground transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                        </svg>
+                        <span> Delete Tweet</span>
+                    </button>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Dialog -->
+    <div id="aiPromptModal"
+        class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999]">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-medium">Use AI Power to get Tags for this tweet</h3>
+                <button onclick="document.getElementById('aiPromptModal').classList.add('hidden')"
+                    class="text-muted-foreground hover:text-foreground">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label for="promptInput" class="block text-sm font-medium text-muted-foreground mb-1">Your
+                        instructions</label>
+                    <textarea id="promptInput" rows="3"
+                        class="w-full px-3 py-2 border border-border rounded-md bg-background text-foreground"
+                        placeholder="E.g., Make this more engaging, translate to Spanish, or summarize the key points..."></textarea>
+                </div>
+                <div class="flex justify-end space-x-2">
+                    <button onclick="document.getElementById('aiPromptModal').classList.add('hidden')"
+                        class="px-4 py-2 text-sm font-medium rounded-md border border-border hover:bg-muted/50 transition-colors">
+                        Cancel
+                    </button>
+                    <button id="generateBtn"
+                        class="px-4 py-2 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors flex items-center space-x-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                        <span>Generate</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Dialog -->
+    <div id="deleteConfirmation"
+        class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999]"
+        onclick="event.stopPropagation()">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md">
+            <div class="mb-6">
+                <h3 class="text-lg font-medium mb-2">Delete Tweets</h3>
+                <p class="text-muted-foreground text-sm">Are you sure you want to delete the selected tweets? This
+                    action cannot be undone.</p>
+            </div>
+            <div class="flex justify-end space-x-3">
+                <button onclick="hideDeleteConfirmation()"
+                    class="px-4 py-2 text-sm rounded-md border border-border hover:bg-muted/50 transition-colors">
+                    Cancel
+                </button>
+                <button onclick="deleteSelectedTweets()"
+                    class="px-4 py-2 text-sm bg-red-700 text-primary-foreground rounded-md hover:bg-red-700/90 transition-colors">
+                    Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+
+
+    <!-- Slide-Out Drawer -->
+    <div id="reportDrawer"
+        class="fixed z-50 inset-y-0 right-0 w-[480px] bg-white shadow-2xl border-l transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
+
+        <!-- Drawer Header -->
+        <div class="flex items-center justify-between px-5 py-4 border-b">
+            <h2 class="text-lg font-semibold text-gray-900">Generate Report</h2>
+            <button onclick="closeReportDrawer()"
+                class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+        </div>
+
+        <!-- Drawer Content -->
+        <div class="flex-1 overflow-y-auto p-5 space-y-6">
+
+            <!-- Custom Prompt Text Area -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Custom Prompt</label>
+                <textarea rows="3" placeholder="e.g. Generate me a report on the timeline and sentiment changes..."
+                    class="w-full border rounded-xl p-3 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm bg-gray-50 resize-none"></textarea>
+            </div>
+
+            <!-- Suggested Prompts -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Suggested Prompts</label>
+                <div class="flex flex-wrap gap-2">
+                    <button class="px-3 py-1.5 bg-gray-100 text-sm rounded-full hover:bg-gray-200 transition">Timelines
+                        & Sentiments</button>
+                    <button class="px-3 py-1.5 bg-gray-100 text-sm rounded-full hover:bg-gray-200 transition">Users &
+                        Intent</button>
+                    <button class="px-3 py-1.5 bg-gray-100 text-sm rounded-full hover:bg-gray-200 transition">Engagement
+                        Analysis</button>
+                </div>
+            </div>
+
+            <!-- Generated Report Preview -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Report Preview</label>
+                <div class="border rounded-xl p-4 h-56 overflow-y-auto text-sm text-gray-700 bg-gray-50">
+                    <p class="text-gray-500 italic">Your generated report will appear here...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drawer Footer -->
+        <div class="border-t px-5 py-4">
+            <button
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-3 rounded-xl shadow transition disabled:opacity-50"
+                disabled>
+                Download PDF
+            </button>
+            <!-- <p class="text-xs text-gray-400 mt-2 text-center">PDF only · ~2.3 MB · generated just now</p> -->
+        </div>
+    </div>
+
+
+
+
+    <!-- JS to toggle drawer -->
+    <script>
+        function openReportDrawer() {
+            document.getElementById('reportDrawer').classList.remove('translate-x-full');
+            closeSheet()
+        }
+        function closeReportDrawer() {
+            document.getElementById('reportDrawer').classList.add('translate-x-full');
+        }
+    </script>
+
+    <script>
+
+        // Show delete confirmation dialog
+        function showDeleteConfirmation() {
+            document.getElementById('deleteConfirmation').classList.remove('hidden');
+        }
+
+        // Hide delete confirmation dialog
+        function hideDeleteConfirmation() {
+            document.getElementById('deleteConfirmation').classList.add('hidden');
+        }
+
+        // Function to handle tweet deletion
+        function deleteSelectedTweets() {
+            // Add your tweet deletion logic here
+            console.log('Deleting selected tweets...');
+
+            // Hide the confirmation dialog after deletion
+            hideDeleteConfirmation();
+
+            // Optional: Show a success message or update the UI
+            alert('Selected tweets have been deleted successfully!');
+        }
+
+        // Close dialog when clicking outside
+        document.getElementById('deleteConfirmation').addEventListener('click', function (e) {
+            if (e.target === this) {
+                hideDeleteConfirmation();
+            }
+        });
+
+        // Add event listener for the magic pencil button
+        document.getElementById('magicPencil').addEventListener('click', (e) => {
+            e.stopPropagation();
+            document.getElementById('aiPromptModal').classList.remove('hidden');
+            document.getElementById('promptInput').focus();
+        });
+
+        // Function to handle AI prompt processing
+        document.getElementById('generateBtn').addEventListener('click', function () {
+            const prompt = document.getElementById('promptInput').value.trim();
+            if (!prompt) return;
+
+            // Show loading state
+            const generateBtn = document.getElementById('generateBtn');
+            const originalBtnContent = generateBtn.innerHTML;
+            generateBtn.innerHTML = `
+        <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+        Processing...
+    `;
+            generateBtn.disabled = true;
+
+            // Simulate API call (replace with actual API call)
+            setTimeout(() => {
+                // Example response - in a real app, this would come from your AI service
+                const sampleResponse = "🚀 We're thrilled to unveil our cutting-edge AI-powered dashboard, delivering real-time market insights to supercharge your decision-making! Experience the future of data analysis today. #AIDriven #MarketIntelligence #DataRevolution";
+
+                // Update the tweet content
+                document.getElementById('sheetTweet').textContent = sampleResponse;
+
+                // Close the modal and reset
+                document.getElementById('aiPromptModal').classList.add('hidden');
+                document.getElementById('promptInput').value = '';
+                generateBtn.innerHTML = originalBtnContent;
+                generateBtn.disabled = false;
+            }, 1500);
+        });
+        function openSheet(data) {
+            // Populate sheet with comprehensive data
+            document.getElementById('sheetUsername').textContent = data.username;
+            document.getElementById('sheetDate').textContent = new Date(data.created_at).toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            document.getElementById('sheetTweet').textContent = data.tweet;
+            document.getElementById('sheetRetweets').textContent = data.retweets.toLocaleString();
+            document.getElementById('sheetLikes').textContent = data.likes.toLocaleString();
+            document.getElementById('sheetReplies').textContent = data.replies.toLocaleString();
+            document.getElementById('sheetQuotes').textContent = data.quotes.toLocaleString();
+            document.getElementById('sheetCompany').textContent = data.company_name;
+            document.getElementById('sheetSector').textContent = data.sector;
+            document.getElementById('sheetTicker').textContent = data.ticker;
+            document.getElementById('sheetISIN').textContent = data.isin;
+            document.getElementById('sheetProtected').textContent = data.protected ? 'Yes' : 'No';
+            document.getElementById('sheetReply').textContent = data.reply ? 'Yes' : 'No';
+
+            // Enhanced data
+            document.getElementById('sheetInfluence').textContent = `${data.influence_score} Influence Score`;
+            document.getElementById('sheetPriority').textContent = `${data.priority.charAt(0).toUpperCase() + data.priority.slice(1)} Priority`;
+            document.getElementById('sheetReach').textContent = `${(data.reach / 1000000).toFixed(1)}M potential reach`;
+
+            // Sentiment visualization
+            const sentimentIndicator = document.getElementById('sheetSentimentIndicator');
+            const sentimentScore = document.getElementById('sheetSentimentScore');
+            const sentimentBar = document.getElementById('sheetSentimentBar');
+
+            if (data.sentiment === 'positive') {
+                sentimentIndicator.className = 'w-3 h-3 rounded-full bg-green-500';
+                sentimentScore.textContent = `Positive (${data.sentiment_score})`;
+                sentimentBar.className = 'h-2 rounded-full transition-all duration-500 bg-green-500';
+                sentimentBar.style.width = `${data.sentiment_score * 100}%`;
+            } else if (data.sentiment === 'negative') {
+                sentimentIndicator.className = 'w-3 h-3 rounded-full bg-red-500';
+                sentimentScore.textContent = `Negative (${Math.abs(data.sentiment_score)})`;
+                sentimentBar.className = 'h-2 rounded-full transition-all duration-500 bg-red-500';
+                sentimentBar.style.width = `${Math.abs(data.sentiment_score) * 100}%`;
+            } else {
+                sentimentIndicator.className = 'w-3 h-3 rounded-full bg-gray-500';
+                sentimentScore.textContent = `Neutral (${data.sentiment_score})`;
+                sentimentBar.className = 'h-2 rounded-full transition-all duration-500 bg-gray-500';
+                sentimentBar.style.width = `${Math.abs(data.sentiment_score) * 100}%`;
+            }
+
+            // Generate hashtags/keywords
+            const tagsContainer = document.getElementById('sheetTags');
+            tagsContainer.innerHTML = '';
+            const keywords = data.tweet.match(/#\w+|\$\w+|AI|FSD|Tesla|Gemini|Azure/gi) || [];
+            keywords.slice(0, 5).forEach(keyword => {
+                const tag = document.createElement('span');
+                tag.className = 'text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full';
+                tag.textContent = keyword;
+                tagsContainer.appendChild(tag);
+            });
+
+            // Show sheet
+            document.getElementById('sheetOverlay').classList.add('open');
+            document.getElementById('sheet').classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeSheet() {
+            document.getElementById('sheetOverlay').classList.remove('open');
+            document.getElementById('sheet').classList.remove('open');
+            document.body.style.overflow = 'auto';
+        }
+
+        function toggleAdvancedSearch() {
+            const advancedSearch = document.getElementById('advancedSearch');
+            advancedSearch.classList.toggle('open');
+        }
+
+        function applyFilters() {
+            // Show loading state
+            document.getElementById('loadingState').classList.remove('hidden');
+
+            // Simulate API call delay
+            setTimeout(() => {
+                document.getElementById('loadingState').classList.add('hidden');
+                // Update results count, etc.
+            }, 1000);
+        }
+
+        // Close sheet on escape key
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                closeSheet();
+            }
+        });
+
+        // Simulate checkbox selection for bulk actions
+        document.addEventListener('change', function (e) {
+            if (e.target.type === 'checkbox') {
+                const checkedBoxes = document.querySelectorAll('input[type="checkbox"]:checked').length;
+                const bulkActions = document.getElementById('bulkActions');
+
+                if (checkedBoxes > 0) {
+                    bulkActions.classList.remove('hidden');
+                    bulkActions.querySelector('span').textContent = `${checkedBoxes} tweets selected`;
+                } else {
+                    bulkActions.classList.add('hidden');
+                }
+            }
+        });
+
+        // Auto-refresh simulation
+        setInterval(() => {
+            const lastUpdated = document.querySelector('header span');
+            const now = new Date();
+            const minutes = Math.floor(Math.random() * 10) + 1;
+            lastUpdated.textContent = `Last updated: ${minutes} min ago`;
+        }, 60000);
+    </script>
+    <script>
+        // Toggle saved filters dropdown
+        const saveFilterBtn = document.getElementById('saveFilterBtn');
+        const savedFiltersDropdown = document.getElementById('savedFiltersDropdown');
+
+        saveFilterBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = savedFiltersDropdown.classList.contains('hidden');
+            // Close all other dropdowns first
+            document.querySelectorAll('[data-dropdown]').forEach(dropdown => {
+                if (dropdown !== savedFiltersDropdown) {
+                    dropdown.classList.add('hidden');
+                }
+            });
+            // Toggle current dropdown
+            if (isOpen) {
+                savedFiltersDropdown.classList.remove('hidden');
+            } else {
+                savedFiltersDropdown.classList.add('hidden');
+            }
+        });
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!saveFilterBtn.contains(e.target) && !savedFiltersDropdown.contains(e.target)) {
+                savedFiltersDropdown.classList.add('hidden');
+            }
+        });
+
+        // Handle saved filter selection
+        savedFiltersDropdown.querySelectorAll('div[class*="hover:bg-accent"]').forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const filterName = e.currentTarget.textContent.trim();
+                // Here you would typically load the selected filter
+                console.log('Loading filter:', filterName);
+                savedFiltersDropdown.classList.add('hidden');
+            });
+        });
+    </script>
+</body>
+
+</html>
